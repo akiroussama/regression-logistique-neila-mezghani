@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Régression Logistique & Softmax — SupCom 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+    <style>
+        :root {
+            --primary: #7c3aed;
+            --primary-dark: #6d28d9;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-red: #ef4444;
+            --accent-pink: #ec4899;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --border-light: #e2e8f0;
+            --glass-border: rgba(124, 58, 237, 0.08);
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        header {
+            position: fixed; top: 0; left: 0; right: 0; height: 50px;
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 2rem; z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, var(--primary), var(--accent-pink));
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Outfit'; font-weight: 900; font-size: 1.1rem; color: white;
+        }
+        .header-center { text-align: center; }
+        .logo { font-family: 'Outfit'; font-weight: 700; font-size: 1.1rem; color: var(--text-main); }
+        .logo-sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--text-muted); letter-spacing: 0.5px; }
+        .header-right { display: flex; align-items: center; }
+        .institution-info { text-align: right; }
+        .institution-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+        .institution-name { font-family: 'Outfit'; font-weight: 700; font-size: 0.85rem; color: var(--primary); }
+
+        .slide {
+            position: absolute; top: 50px; left: 0; right: 0; bottom: 0;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; transform: translateX(60px);
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none; padding: 1.5rem 3rem;
+        }
+        .slide.active { opacity: 1; transform: translateX(0); pointer-events: all; }
+        .slide.prev { opacity: 0; transform: translateX(-60px); }
+        .content-single, .content-full { width: 100%; max-width: 1100px; transform-origin: center center; transition: transform 0.3s ease; }
+        .content-full { max-width: 1200px; }
+
+        .slide-header {
+            margin-bottom: 1.2rem; padding-bottom: 0.8rem;
+            border-bottom: 2px solid var(--glass-border);
+        }
+        .slide-title {
+            font-family: 'Outfit'; font-weight: 800; font-size: 1.8rem;
+            color: var(--text-main); letter-spacing: -0.02em;
+        }
+        .section-badge {
+            display: inline-block; padding: 0.25rem 0.75rem;
+            background: rgba(124, 58, 237, 0.08); color: var(--primary);
+            border-radius: 20px; font-size: 0.8rem; font-weight: 600;
+            margin-bottom: 0.4rem; letter-spacing: 0.5px;
+        }
+        .section-badge.logistic { background: rgba(236, 72, 153, 0.08); color: var(--accent-pink); }
+        .section-badge.softmax { background: rgba(6, 182, 212, 0.08); color: var(--accent-cyan); }
+        .section-badge.synth { background: rgba(245, 158, 11, 0.08); color: var(--accent-orange); }
+        .section-badge.train { background: rgba(16, 185, 129, 0.08); color: var(--accent-green); }
+
+        .hero-title {
+            font-family: 'Outfit'; font-weight: 900; font-size: 3rem;
+            line-height: 1.1; color: var(--text-main); letter-spacing: -0.03em;
+        }
+        .hero-title .accent {
+            background: linear-gradient(135deg, var(--primary), var(--accent-pink));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .hero-subtitle {
+            font-size: 1.15rem; color: var(--text-muted);
+            max-width: 700px; margin: 1rem auto; line-height: 1.6;
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+
+        .card {
+            background: var(--bg-card); border: 1px solid var(--border-light);
+            border-radius: 14px; padding: 1.2rem; transition: all 0.2s ease;
+        }
+        .card:hover { border-color: var(--primary); box-shadow: var(--shadow-md); }
+        .card-icon { font-size: 2rem; margin-bottom: 0.6rem; }
+        .card-title { font-family: 'Outfit'; font-weight: 700; font-size: 1.1rem; margin-bottom: 0.4rem; }
+        .card-text { font-size: 0.92rem; color: var(--text-muted); line-height: 1.5; }
+
+        .metric-card {
+            background: var(--bg-card); border: 1px solid var(--border-light);
+            border-radius: 14px; padding: 1rem; text-align: center;
+        }
+        .metric-value { font-family: 'Fira Code'; font-weight: 700; font-size: 1.8rem; color: var(--primary); }
+        .metric-label { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
+        .metric-card.success { border-color: var(--accent-green); }
+        .metric-card.success .metric-value { color: var(--accent-green); }
+        .metric-card.warning { border-color: var(--accent-orange); }
+        .metric-card.warning .metric-value { color: var(--accent-orange); }
+        .metric-card.pink { border-color: var(--accent-pink); }
+        .metric-card.pink .metric-value { color: var(--accent-pink); }
+        .metric-card.blue { border-color: var(--accent-blue); }
+        .metric-card.blue .metric-value { color: var(--accent-blue); }
+
+        .info-box, .success-box, .warning-box, .formula-box {
+            padding: 1rem 1.2rem; border-radius: 12px; font-size: 0.92rem; line-height: 1.5;
+        }
+        .info-box { background: rgba(124, 58, 237, 0.05); border-left: 4px solid var(--primary); }
+        .info-box-title { font-family: 'Outfit'; font-weight: 700; font-size: 1rem; color: var(--primary); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+        .success-box { background: rgba(16, 185, 129, 0.05); border-left: 4px solid var(--accent-green); }
+        .success-box-title { font-family: 'Outfit'; font-weight: 700; font-size: 1rem; color: var(--accent-green); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+        .warning-box { background: rgba(245, 158, 11, 0.05); border-left: 4px solid var(--accent-orange); }
+        .warning-box-title { font-family: 'Outfit'; font-weight: 700; font-size: 1rem; color: var(--accent-orange); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+        .pink-box { background: rgba(236, 72, 153, 0.05); border-left: 4px solid var(--accent-pink); padding: 1rem 1.2rem; border-radius: 12px; font-size: 0.92rem; line-height: 1.5; }
+        .pink-box-title { font-family: 'Outfit'; font-weight: 700; font-size: 1rem; color: var(--accent-pink); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+        .formula-box {
+            background: rgba(124, 58, 237, 0.04); border: 2px solid rgba(124, 58, 237, 0.15);
+            border-radius: 12px; padding: 1rem 1.5rem; text-align: center;
+            font-size: 1.1rem;
+        }
+        .formula-box .katex { font-size: 1.3em; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        th, td { padding: 0.5rem 0.7rem; text-align: left; border-bottom: 1px solid var(--border-light); }
+        th { font-family: 'Outfit'; font-weight: 600; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        td.highlight { color: var(--primary); font-weight: 600; }
+        tr.best { background: rgba(16, 185, 129, 0.06); }
+
+        .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 2rem; }
+        .toc-entry { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1rem; border-radius: 10px; cursor: pointer; transition: all 0.2s ease; }
+        .toc-entry:hover { background: rgba(124, 58, 237, 0.05); }
+        .toc-num { font-family: 'Fira Code'; font-weight: 700; font-size: 1.3rem; color: var(--primary); min-width: 2rem; }
+        .toc-content { display: flex; flex-direction: column; flex: 1; }
+        .toc-title { font-family: 'Outfit'; font-weight: 600; font-size: 1.05rem; }
+        .toc-page { font-size: 0.8rem; color: var(--text-muted); }
+
+        .slide.active .toc-entry { animation: tocSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+        .slide.active .toc-entry:nth-child(1) { animation-delay: 0.05s; }
+        .slide.active .toc-entry:nth-child(2) { animation-delay: 0.1s; }
+        .slide.active .toc-entry:nth-child(3) { animation-delay: 0.15s; }
+        .slide.active .toc-entry:nth-child(4) { animation-delay: 0.2s; }
+        .slide.active .toc-entry:nth-child(5) { animation-delay: 0.25s; }
+        @keyframes tocSlideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .tag { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 14px; font-size: 0.85rem; font-weight: 600; margin: 0.1rem; }
+        .tag-blue { background: rgba(59, 130, 246, 0.1); color: var(--accent-blue); }
+        .tag-green { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); }
+        .tag-orange { background: rgba(245, 158, 11, 0.1); color: var(--accent-orange); }
+        .tag-red { background: rgba(239, 68, 68, 0.1); color: var(--accent-red); }
+        .tag-purple { background: rgba(124, 58, 237, 0.1); color: var(--primary); }
+        .tag-cyan { background: rgba(6, 182, 212, 0.1); color: var(--accent-cyan); }
+        .tag-pink { background: rgba(236, 72, 153, 0.1); color: var(--accent-pink); }
+
+        .feature-list { list-style: none; padding: 0; }
+        .feature-list li { padding: 0.4rem 0; border-bottom: 1px solid var(--glass-border); display: flex; align-items: center; gap: 0.8rem; font-size: 0.95rem; }
+        .feature-list li:last-child { border-bottom: none; }
+        .feature-list li::before { content: '\2192'; color: var(--accent-green); font-weight: bold; font-size: 1.2rem; }
+
+        .dataflow-container { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 1rem 0; flex-wrap: wrap; }
+        .dataflow-box { padding: 0.7rem 1rem; background: white; border: 2px solid var(--primary); border-radius: 10px; text-align: center; min-width: 100px; font-size: 0.95rem; font-weight: 600; }
+        .dataflow-box.highlight-box { border-color: var(--accent-green); background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.1)); }
+        .dataflow-arrow { font-size: 1.5rem; color: var(--accent-orange); }
+
+        .progress-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 3px; background: rgba(124,58,237,0.1); z-index: 200; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent-pink)); transition: width 0.4s ease; }
+        .slide-counter { font-family: 'Fira Code'; font-size: 0.85rem; color: var(--text-muted); }
+
+        nav {
+            position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+            display: flex; align-items: center; gap: 1.2rem; z-index: 200;
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(20px);
+            padding: 0.6rem 1.5rem; border-radius: 50px;
+            border: 1px solid var(--glass-border); box-shadow: 0 10px 40px -10px rgba(0,0,0,0.15);
+        }
+        .nav-btn {
+            background: transparent; border: none; cursor: pointer;
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--primary); transition: all 0.2s ease; font-size: 1.2rem;
+        }
+        .nav-btn:hover { background: rgba(124,58,237,0.08); transform: scale(1.1); }
+        .nav-separator { width: 1px; height: 20px; background: rgba(124,58,237,0.15); }
+
+        code {
+            font-family: 'Fira Code', monospace; background: rgba(124,58,237,0.08);
+            padding: 0.15rem 0.35rem; border-radius: 4px; font-size: 0.82em; color: var(--primary);
+        }
+
+        .code-block {
+            background: #1e293b; border-radius: 10px; padding: 0.9rem 1.1rem;
+            overflow-x: auto; margin-top: 0.5rem;
+        }
+        .code-block pre {
+            color: #e2e8f0; font-family: 'Fira Code'; font-size: 0.75rem;
+            margin: 0; white-space: pre; line-height: 1.5;
+        }
+        .code-block .kw { color: #c084fc; }
+        .code-block .fn { color: #67e8f9; }
+        .code-block .str { color: #86efac; }
+        .code-block .cm { color: #64748b; }
+        .code-block .num { color: #fbbf24; }
+
+        .pillar-card {
+            background: var(--bg-card); border: 2px solid var(--border-light);
+            border-radius: 16px; padding: 1.4rem; text-align: center;
+            transition: all 0.3s ease; position: relative; overflow: hidden;
+        }
+        .pillar-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+        }
+        .pillar-card.p1::before { background: var(--primary); }
+        .pillar-card.p2::before { background: var(--accent-pink); }
+        .pillar-card.p3::before { background: var(--accent-cyan); }
+        .pillar-num { font-family: 'Fira Code'; font-size: 2.5rem; font-weight: 800; opacity: 0.15; position: absolute; top: 0.5rem; right: 1rem; }
+        .pillar-icon { font-size: 2.2rem; margin-bottom: 0.5rem; }
+        .pillar-title { font-family: 'Outfit'; font-weight: 800; font-size: 1.2rem; margin-bottom: 0.3rem; }
+        .pillar-desc { font-size: 0.9rem; color: var(--text-muted); line-height: 1.4; }
+
+        .level-indicator {
+            display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.5rem;
+            border-radius: 8px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px;
+        }
+        .level-1 { background: rgba(124, 58, 237, 0.1); color: var(--primary); }
+        .level-2 { background: rgba(236, 72, 153, 0.1); color: var(--accent-pink); }
+        .level-3 { background: rgba(6, 182, 212, 0.1); color: var(--accent-cyan); }
+
+        .comparison-row {
+            display: flex; gap: 1rem; align-items: stretch;
+        }
+        .comparison-col {
+            flex: 1; padding: 1rem; border-radius: 12px; border: 2px solid var(--border-light);
+            background: var(--bg-card);
+        }
+        .comparison-col.vs { flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border: none; background: none; font-family: 'Outfit'; font-weight: 900; font-size: 1.2rem; color: var(--text-muted); }
+
+        /* Sigmoid animation */
+        .sigmoid-graph {
+            position: relative; width: 100%; height: 200px;
+            border: 2px solid var(--border-light); border-radius: 12px;
+            overflow: hidden; background: white;
+        }
+        .sigmoid-graph svg { width: 100%; height: 100%; }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+        .slide.active .card, .slide.active .pillar-card { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+        .slide.active .card:nth-child(1), .slide.active .pillar-card:nth-child(1) { animation-delay: 0.1s; }
+        .slide.active .card:nth-child(2), .slide.active .pillar-card:nth-child(2) { animation-delay: 0.2s; }
+        .slide.active .card:nth-child(3), .slide.active .pillar-card:nth-child(3) { animation-delay: 0.3s; }
+        .slide.active .card:nth-child(4) { animation-delay: 0.35s; }
+        .slide.active table { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: 0.15s; }
+        .slide.active .info-box, .slide.active .success-box, .slide.active .warning-box, .slide.active .pink-box { animation: slideInLeft 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: 0.3s; }
+        .slide.active .slide-header { animation: slideInLeft 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+        .slide.active .metric-card { animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+        .slide.active .formula-box { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: 0.2s; }
+
+        .text-center { text-align: center; }
+        .mb-1 { margin-bottom: 0.5rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+
+        @media print {
+            @page { size: landscape; margin: 0; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+            body { overflow: visible; height: auto; background: white; }
+            header { display: none; }
+            nav { display: none !important; }
+            .progress-bar { display: none !important; }
+            .pdf-btn { display: none !important; }
+            .slide {
+                position: relative !important;
+                top: auto !important; left: auto !important; right: auto !important; bottom: auto !important;
+                opacity: 1 !important;
+                transform: none !important;
+                pointer-events: all !important;
+                display: flex !important;
+                align-items: center; justify-content: center;
+                width: 100vw; height: 100vh;
+                padding: 1.5rem 2.5rem;
+                page-break-after: always; page-break-inside: avoid;
+                break-after: page; break-inside: avoid;
+                box-sizing: border-box;
+            }
+            .slide:last-child { page-break-after: auto; }
+            .card, .metric-card, .pillar-card { box-shadow: none; border: 1px solid #e2e8f0; }
+            .info-box, .success-box, .warning-box, .pink-box { break-inside: avoid; }
+            .formula-box { break-inside: avoid; }
+            .code-block { break-inside: avoid; }
+            table { break-inside: avoid; }
+            .slide::after {
+                content: counter(slide-counter);
+                counter-increment: slide-counter;
+                position: absolute; bottom: 0.8rem; right: 1.5rem;
+                font-family: 'Fira Code', monospace; font-size: 0.75rem; color: #94a3b8;
+            }
+            body { counter-reset: slide-counter; }
+            .slide .card, .slide .pillar-card, .slide table,
+            .slide .info-box, .slide .success-box, .slide .warning-box, .slide .pink-box,
+            .slide .slide-header, .slide .metric-card, .slide .formula-box,
+            .slide .toc-entry {
+                animation: none !important; opacity: 1 !important; transform: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="header-left">
+            <div class="logo-icon">L</div>
+        </div>
+        <div class="header-center">
+            <div class="logo">
+                Régression Logistique & Softmax
+                <span class="logo-sub">Cours Compact &mdash; 3 Niveaux d'Abstraction</span>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="institution-info">
+                <div class="institution-label">Formation</div>
+                <div class="institution-name">SupCom 2026</div>
+            </div>
+        </div>
+    </header>
+
+    <main id="slides-container">
+
+        <!-- ===================== SLIDE 0: COVER ===================== -->
+        <div class="slide active">
+            <div class="content-full text-center">
+                <h1 class="hero-title">Régression <span class="accent">Logistique</span><br>
+                    <span style="font-size: 0.55em; font-weight: 500;">& Softmax</span>
+                </h1>
+                <p class="hero-subtitle">
+                    De la droite à la courbe en S : classifier, estimer des probabilités, généraliser au multi-classes.
+                    <br>Un cours en <strong>3 niveaux d'abstraction</strong>.
+                </p>
+
+                <div class="grid-3 mt-2" style="max-width: 800px; margin-left: auto; margin-right: auto;">
+                    <div class="pillar-card p1">
+                        <div class="pillar-num">1</div>
+                        <div class="pillar-icon">&#128200;</div>
+                        <div class="pillar-title">Classifier</div>
+                        <div class="pillar-desc">Estimer $P(y=1|x)$ via la sigmoïde $\sigma(\theta^T x)$</div>
+                    </div>
+                    <div class="pillar-card p2">
+                        <div class="pillar-num">2</div>
+                        <div class="pillar-icon">&#9881;</div>
+                        <div class="pillar-title">Apprendre</div>
+                        <div class="pillar-desc">Minimiser la log loss par descente de gradient</div>
+                    </div>
+                    <div class="pillar-card p3">
+                        <div class="pillar-num">3</div>
+                        <div class="pillar-icon">&#127919;</div>
+                        <div class="pillar-title">Généraliser</div>
+                        <div class="pillar-desc">Étendre au multi-classes avec Softmax</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 1.5rem; color: var(--text-muted); font-size: 0.95rem;">
+                    <strong>Neila Mezghani</strong> &mdash; SupCom 2026
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 1: SOMMAIRE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header" style="border-bottom: none; margin-bottom: 0.8rem;">
+                    <h2 class="slide-title" style="font-size: 2.2rem; letter-spacing: -0.03em;">
+                        <span style="color: var(--primary);">&mdash;</span> Sommaire
+                    </h2>
+                </div>
+               
+                <div class="toc-grid">
+                    <div>
+                        <div class="toc-entry" onclick="goToSlide(2)">
+                            <div class="toc-num">A</div>
+                            <div class="toc-content">
+                                <span class="toc-title">Du Linéaire au Logistique</span>
+                                <span class="toc-page">Mise en contexte, pourquoi classifier ?</span>
+                            </div>
+                        </div>
+                        <div class="toc-entry" onclick="goToSlide(5)">
+                            <div class="toc-num">B</div>
+                            <div class="toc-content">
+                                <span class="toc-title">La Fonction Logistique</span>
+                                <span class="toc-page">Sigmoïde, modèle, décision binaire</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="toc-entry" onclick="goToSlide(10)">
+                            <div class="toc-num">C</div>
+                            <div class="toc-content">
+                                <span class="toc-title">Apprentissage</span>
+                                <span class="toc-page">Log loss, gradient, exemple Iris</span>
+                            </div>
+                        </div>
+                        <div class="toc-entry" onclick="goToSlide(15)">
+                            <div class="toc-num">D</div>
+                            <div class="toc-content">
+                                <span class="toc-title">Régression Softmax</span>
+                                <span class="toc-page">Multi-classes, entropie croisée, exemple</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 1.5rem;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
+                        <span class="level-indicator level-1">N1</span> Vue d'aigle
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
+                        <span class="level-indicator level-2">N2</span> Concepts structurants
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
+                        <span class="level-indicator level-3">N3</span> Détails techniques
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 2: ACTE A — MISE EN CONTEXTE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge">Acte A &mdash; Contexte</span>
+                    <h2 class="slide-title">Pourquoi la régression logistique ?</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127973; Le médecin du tri</div>
+                            <div class="card-text">
+                                <p>Imagine un médecin aux urgences. Il ne prédit pas un <em>nombre</em> (température, poids), il doit <strong>décider</strong> : malade ou pas malade ?</p>
+                                <p class="mt-1">La régression linéaire prédit des valeurs continues. Mais ici on veut une <strong>probabilité d'appartenance</strong> à une classe : 0 ou 1.</p>
+                                <p class="mt-1" style="color: var(--primary); font-weight: 600;">&#128161; La régression logistique fournit la <em>probabilité</em> du résultat, pas le résultat lui-même.</p>
+                            </div>
+                        </div>
+                        <div class="info-box mt-1">
+                            <div class="info-box-title">&#127919; Exemples concrets</div>
+                            <p>&#128722; Achat ou non d'un produit &nbsp;|&nbsp; &#129489; Bon ou mauvais client &nbsp;|&nbsp; &#127891; Échec ou succès à un examen &nbsp;|&nbsp; &#129658; Présence d'une pathologie</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Classification binaire</div>
+                            <div class="card-text">
+                                <p>On ne modélise pas directement la réponse binaire (malade/pas malade), mais la <strong>probabilité de réalisation</strong> d'une des deux modalités.</p>
+                                <p class="mt-1">Si $\hat{p} \geq 0.5$ &rarr; classe positive (étiquette "1")</p>
+                                <p>Si $\hat{p} < 0.5$ &rarr; classe négative (étiquette "0")</p>
+                            </div>
+                        </div>
+                        <div class="success-box mt-1">
+                            <div class="success-box-title">&#9989; Régression vs Classification</div>
+                            <p><strong>Régression</strong> : prédire une valeur continue ($\hat{y} \in \mathbb{R}$)<br>
+                            <strong>Classification</strong> : prédire une catégorie ($\hat{y} \in \{0, 1\}$)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 3: RETOUR RÉGRESSION LINÉAIRE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge">Acte A &mdash; Contexte</span>
+                    <h2 class="slide-title">Rappel : Le modèle de régression linéaire</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Forme scalaire & vectorielle</div>
+                            <div class="card-text">
+                                <p><strong>Forme développée :</strong></p>
+                                <div class="formula-box mt-1 mb-1">
+                                    $$\hat{y} = \theta_0 + \theta_1 x_1 + \theta_2 x_2 + \ldots + \theta_n x_n$$
+                                </div>
+                                <p><strong>Forme vectorielle :</strong></p>
+                                <div class="formula-box mt-1">
+                                    $$\hat{y} = h_\theta(\mathbf{x}) = \boldsymbol{\theta} \cdot \mathbf{x}$$
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#9888;&#65039; Le problème pour la classification</div>
+                            <div class="card-text">
+                                <p>La régression linéaire prédit n'importe quel réel : $\hat{y} \in ]-\infty, +\infty[$</p>
+                                <p class="mt-1">Mais pour une probabilité, on a besoin que $\hat{p} \in [0, 1]$.</p>
+                                <p class="mt-1"><strong>Solution :</strong> on applique une <span class="tag tag-pink">fonction sigmoïde</span> à la sortie linéaire pour "écraser" le résultat entre 0 et 1.</p>
+                            </div>
+                        </div>
+                        <div class="warning-box mt-1">
+                            <div class="warning-box-title">&#128293; Transition clé</div>
+                            <p>$\hat{p} = h_\theta(\mathbf{x}) = \sigma(\mathbf{x}^T\boldsymbol{\theta})$<br>
+                            $\sigma$ est une <strong>fonction sigmoïde</strong> qui transforme tout réel en probabilité $\in [0,1]$.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 4: VISUEL — LINÉAIRE vs LOGISTIQUE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge">Acte A &mdash; Contexte</span>
+                    <h2 class="slide-title">Pourquoi la droite échoue en classification</h2>
+                </div>
+                <div class="comparison-row">
+                    <div class="comparison-col" style="border-color: var(--accent-red);">
+                        <div style="text-align: center; font-family: 'Outfit'; font-weight: 700; color: var(--accent-red); margin-bottom: 0.5rem;">&#10060; Prédiction linéaire (cas binaire)</div>
+                        <svg viewBox="0 0 300 180" style="width: 100%; max-height: 160px;">
+                            <line x1="30" y1="160" x2="280" y2="160" stroke="#e2e8f0" stroke-width="1.5"/>
+                            <line x1="30" y1="160" x2="30" y2="10" stroke="#e2e8f0" stroke-width="1.5"/>
+                            <line x1="30" y1="85" x2="280" y2="85" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4"/>
+                            <text x="15" y="90" font-size="9" fill="#64748b">0.5</text>
+                            <text x="20" y="15" font-size="9" fill="#64748b">1</text>
+                            <text x="20" y="165" font-size="9" fill="#64748b">0</text>
+                            <!-- Points classe 0 -->
+                            <circle cx="50" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="70" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="90" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="110" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="130" cy="155" r="5" fill="#3b82f6"/>
+                            <!-- Points classe 1 -->
+                            <circle cx="180" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="200" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="220" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="240" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="260" cy="15" r="5" fill="#10b981"/>
+                            <!-- Droite linéaire : depasse 0 et 1 -->
+                            <line x1="20" y1="175" x2="290" y2="-10" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6"/>
+                            <text x="100" y="110" font-size="10" fill="#ef4444" font-weight="bold">Plusieurs erreurs !</text>
+                        </svg>
+                    </div>
+                    <div class="comparison-col vs">VS</div>
+                    <div class="comparison-col" style="border-color: var(--accent-green);">
+                        <div style="text-align: center; font-family: 'Outfit'; font-weight: 700; color: var(--accent-green); margin-bottom: 0.5rem;">&#9989; Prédiction logistique (courbe en S)</div>
+                        <svg viewBox="0 0 300 180" style="width: 100%; max-height: 160px;">
+                            <line x1="30" y1="160" x2="280" y2="160" stroke="#e2e8f0" stroke-width="1.5"/>
+                            <line x1="30" y1="160" x2="30" y2="10" stroke="#e2e8f0" stroke-width="1.5"/>
+                            <line x1="30" y1="85" x2="280" y2="85" stroke="#e2e8f0" stroke-width="0.5" stroke-dasharray="4"/>
+                            <text x="15" y="90" font-size="9" fill="#64748b">0.5</text>
+                            <text x="20" y="15" font-size="9" fill="#64748b">1</text>
+                            <text x="20" y="165" font-size="9" fill="#64748b">0</text>
+                            <!-- Zone y=0 (bleu clair) -->
+                            <rect x="30" y="85" width="120" height="75" fill="rgba(59,130,246,0.06)"/>
+                            <!-- Zone y=1 (vert clair) -->
+                            <rect x="150" y="10" width="130" height="75" fill="rgba(16,185,129,0.06)"/>
+                            <text x="60" y="140" font-size="9" fill="#3b82f6" font-weight="600">$\hat{y}=0$</text>
+                            <text x="210" y="40" font-size="9" fill="#10b981" font-weight="600">$\hat{y}=1$</text>
+                            <!-- Points -->
+                            <circle cx="50" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="70" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="90" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="110" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="130" cy="155" r="5" fill="#3b82f6"/>
+                            <circle cx="180" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="200" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="220" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="240" cy="15" r="5" fill="#10b981"/>
+                            <circle cx="260" cy="15" r="5" fill="#10b981"/>
+                            <!-- Sigmoid curve -->
+                            <path d="M 30 155 Q 80 155, 120 145 Q 140 130, 150 85 Q 160 40, 180 25 Q 220 15, 280 15" stroke="#10b981" stroke-width="2.5" fill="none"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="info-box mt-1">
+                    <div class="info-box-title">&#128161; L'idee clé</div>
+                    <p>La courbe en S (sigmoïde) écrase naturellement toute valeur entre 0 et 1. Elle transforme la sortie linéaire $\theta^T\mathbf{x}$ en une <strong>probabilité</strong> exploitable pour la classification.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 5: ACTE B — LA SIGMOÏDE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge logistic">Acte B &mdash; Fonction Logistique</span>
+                    <h2 class="slide-title">La fonction sigmoïde</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127754; La vanne d'eau</div>
+                            <div class="card-text">
+                                <p>Imagine une vanne qui convertit n'importe quelle pression (même négative !) en un débit entre 0 et 1 litre/s.</p>
+                                <p class="mt-1">La sigmoïde fait pareil : elle prend n'importe quel nombre réel et le transforme en un nombre entre 0 et 1.</p>
+                            </div>
+                        </div>
+                        <div class="formula-box mt-1">
+                            $$\sigma(t) = \frac{1}{1 + e^{-t}} = \frac{e^t}{1 + e^t} = 1 - \sigma(-t)$$
+                        </div>
+                        <div class="pink-box mt-1">
+                            <div class="pink-box-title">&#128203; Propriétés essentielles</div>
+                            <p>$\sigma(t) \in ]0, 1[$ pour tout $t \in \mathbb{R}$<br>
+                            $\sigma(0) = 0.5$ &mdash; le point de bascule<br>
+                            $t \to +\infty \Rightarrow \sigma(t) \to 1$ &nbsp;|&nbsp; $t \to -\infty \Rightarrow \sigma(t) \to 0$</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card" style="padding: 0.8rem;">
+                            <div class="card-title text-center"><span class="level-indicator level-2">N2</span> Graphe de la sigmoïde</div>
+                            <svg viewBox="0 0 400 240" style="width: 100%;">
+                                <!-- Grid -->
+                                <rect x="50" y="10" width="330" height="210" fill="white" stroke="#e2e8f0" rx="4"/>
+                                <!-- Axes -->
+                                <line x1="50" y1="115" x2="380" y2="115" stroke="#cbd5e1" stroke-width="1"/>
+                                <line x1="215" y1="10" x2="215" y2="220" stroke="#cbd5e1" stroke-width="1"/>
+                                <!-- Dashed 0.5 line -->
+                                <line x1="50" y1="63" x2="380" y2="63" stroke="#ec4899" stroke-width="1" stroke-dasharray="4"/>
+                                <text x="35" y="67" font-size="10" fill="#ec4899" font-weight="600">0.5</text>
+                                <!-- Labels -->
+                                <text x="35" y="20" font-size="10" fill="#64748b">1.0</text>
+                                <text x="35" y="220" font-size="10" fill="#64748b">0.0</text>
+                                <text x="60" y="232" font-size="9" fill="#64748b">-10</text>
+                                <text x="210" y="232" font-size="9" fill="#64748b">0</text>
+                                <text x="365" y="232" font-size="9" fill="#64748b">10</text>
+                                <!-- Sigmoid curve -->
+                                <path d="M 50 210 Q 80 210, 100 208 Q 120 205, 140 198 Q 160 185, 180 160 Q 195 130, 215 63 Q 235 -5, 250 25 Q 270 38, 290 48 Q 310 53, 340 57 Q 360 58, 380 58" stroke="#7c3aed" stroke-width="3" fill="none"/>
+                                <!-- Zone annotations -->
+                                <rect x="55" y="115" width="155" height="100" fill="rgba(59,130,246,0.04)" rx="4"/>
+                                <rect x="220" y="15" width="155" height="100" fill="rgba(16,185,129,0.04)" rx="4"/>
+                                <text x="100" y="175" font-size="12" fill="#3b82f6" font-weight="700">$\hat{y} = 0$</text>
+                                <text x="270" y="55" font-size="12" fill="#10b981" font-weight="700">$\hat{y} = 1$</text>
+                                <!-- Formula -->
+                                <text x="260" y="140" font-size="11" fill="#7c3aed" font-weight="600">$\sigma(t) = \frac{1}{1+e^{-t}}$</text>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 6: LE MODÈLE LOGISTIQUE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge logistic">Acte B &mdash; Fonction Logistique</span>
+                    <h2 class="slide-title">Le modèle de régression logistique</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> De la droite à la sigmoïde</div>
+                            <div class="card-text">
+                                <p><strong>Étape 1 :</strong> On calcule la combinaison linéaire</p>
+                                <div class="formula-box mt-1 mb-1" style="font-size: 0.95rem;">
+                                    $$z = \theta_0 + \theta_1 x_1 + \ldots + \theta_n x_n$$
+                                </div>
+                                <p><strong>Étape 2 :</strong> On applique la sigmoïde</p>
+                                <div class="formula-box mt-1" style="font-size: 0.95rem;">
+                                    $$\hat{p}(\mathbf{x}) = \frac{1}{1 + e^{-(\theta_0 + \theta_1 x_1 + \ldots + \theta_n x_n)}}$$
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-3">N3</span> Forme vectorielle compacte</div>
+                            <div class="card-text">
+                                <div class="formula-box mb-1">
+                                    $$\hat{p} = h_\theta(\mathbf{x}) = \sigma(\mathbf{x}^T\boldsymbol{\theta})$$
+                                </div>
+                                <p>avec $\theta_0$ le <strong>biais</strong> et $\theta_1, \ldots, \theta_n$ les <strong>coefficients de pondération</strong> des variables $x$.</p>
+                            </div>
+                        </div>
+                        <div class="success-box mt-1">
+                            <div class="success-box-title">&#127919; Règle de décision</div>
+                            <p style="font-size: 1rem; line-height: 1.8;">
+                            $\hat{y} = \begin{cases} 1 & \text{si } \hat{p} \geq 0.5 \\ 0 & \text{si } \hat{p} < 0.5 \end{cases}$
+                            </p>
+                            <p class="mt-1">Le seuil 0.5 correspond au point ou $\sigma(t) = 0.5$, soit $t = 0$, c'est-à-dire $\mathbf{x}^T\boldsymbol{\theta} = 0$.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dataflow-container mt-1">
+                    <div class="dataflow-box">$\mathbf{x}$ (features)</div>
+                    <div class="dataflow-arrow">&rarr;</div>
+                    <div class="dataflow-box">$z = \boldsymbol{\theta}^T\mathbf{x}$</div>
+                    <div class="dataflow-arrow">&rarr;</div>
+                    <div class="dataflow-box highlight-box">$\sigma(z) = \hat{p}$</div>
+                    <div class="dataflow-arrow">&rarr;</div>
+                    <div class="dataflow-box">$\hat{y} \in \{0,1\}$</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 7: EXEMPLES NUMERIQUES ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge logistic">Acte B &mdash; Fonction Logistique</span>
+                    <h2 class="slide-title">Exemples numériques de la sigmoïde</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#129518; Le jeu du thermomètre</div>
+                            <div class="card-text">
+                                <p>Pense à la sigmoïde comme un thermomètre de confiance :</p>
+                                <p class="mt-1"><strong>Valeur positive haute</strong> &rarr; "très confiant que c'est 1"</p>
+                                <p><strong>Valeur négative basse</strong> &rarr; "très confiant que c'est 0"</p>
+                                <p><strong>Autour de zéro</strong> &rarr; "je ne sais pas trop..."</p>
+                            </div>
+                        </div>
+                        <div class="grid-2 mt-1">
+                            <div class="metric-card success">
+                                <div class="metric-value">80%</div>
+                                <div class="metric-label">$\sigma(1.4) = 0.80$<br>$\Rightarrow \hat{y} = 1$</div>
+                            </div>
+                            <div class="metric-card blue">
+                                <div class="metric-value">7%</div>
+                                <div class="metric-label">$\sigma(-2.5) = 0.07$<br>$\Rightarrow \hat{y} = 0$</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Tableau de valeurs</div>
+                            <table>
+                                <thead>
+                                    <tr><th>$t$</th><th>$\sigma(t)$</th><th>Prédiction</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>$-10$</td><td>$\approx 0.00$</td><td><span class="tag tag-blue">$\hat{y}=0$</span></td></tr>
+                                    <tr><td>$-2.5$</td><td>$0.07$ (7%)</td><td><span class="tag tag-blue">$\hat{y}=0$</span></td></tr>
+                                    <tr><td>$0$</td><td>$0.50$ (50%)</td><td><span class="tag tag-orange">frontière</span></td></tr>
+                                    <tr><td>$1.4$</td><td>$0.80$ (80%)</td><td><span class="tag tag-green">$\hat{y}=1$</span></td></tr>
+                                    <tr><td>$+10$</td><td>$\approx 1.00$</td><td><span class="tag tag-green">$\hat{y}=1$</span></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="info-box mt-1">
+                            <div class="info-box-title">&#128203; Effet des paramètres $\theta_0$ et $\theta_1$</div>
+                            <p>$\theta_1$ contrôle la <strong>pente</strong> de la courbe (plus grand = transition plus abrupte). $\theta_0$ contrôle le <strong>décalage</strong> horizontal (position de la frontière).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 8: BERNOULLI ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge logistic">Acte B &mdash; Fonction Logistique</span>
+                    <h2 class="slide-title">Modelisation probabiliste : loi de Bernoulli</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127922; Le pile ou face biaisé</div>
+                            <div class="card-text">
+                                <p>Imagine une piece de monnaie truquée : elle tombe sur "pile" avec une probabilité $p$ et "face" avec $1-p$.</p>
+                                <p class="mt-1">Chaque observation dans notre dataset est comme un <strong>lancer de cette piece</strong>. La régression logistique cherche à déterminer le <strong>biais de la piece</strong> $p$ en fonction des caractéristiques $\mathbf{x}$.</p>
+                            </div>
+                        </div>
+                        <div class="formula-box mt-1">
+                            $$P(Y = y) = p^y(1-p)^{1-y}, \quad y \in \{0, 1\}$$
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> &#128268; La formule "interrupteur"</div>
+                            <div class="card-text">
+                                <p><strong>Pourquoi cette formule est élégante :</strong></p>
+                                <p>Les exposants $y$ et $1-y$ agissent comme un <strong>interrupteur</strong> : l'un s'annule toujours quand l'autre est actif.</p>
+                            </div>
+                            <div class="grid-2 mt-1">
+                                <div class="success-box" style="padding: 0.7rem;">
+                                    <p><strong>Si $y=1$ (succès) :</strong></p>
+                                    <p>$P = p^1(1-p)^0 = p$</p>
+                                </div>
+                                <div class="info-box" style="padding: 0.7rem;">
+                                    <p><strong>Si $y=0$ (échec) :</strong></p>
+                                    <p>$P = p^0(1-p)^1 = 1-p$</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="warning-box mt-1">
+                            <div class="warning-box-title">&#128161; Lien avec la logistique</div>
+                            <p>En remplaçant $p$ par $\sigma(t)$ :<br>
+                            $P(Y = y) = \sigma(t)^y \cdot (1 - \sigma(t))^{1-y}$</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 9: RÉCAPITULATIF MODÈLE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge logistic">Acte B &mdash; Fonction Logistique</span>
+                    <h2 class="slide-title">Récapitulatif : le pipeline logistique complet</h2>
+                </div>
+
+                <div class="grid-4 mb-2">
+                    <div class="metric-card">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#128202;</div>
+                        <div class="metric-label" style="font-weight: 700; color: var(--text-main);">1. Données</div>
+                        <div class="metric-label">$(\mathbf{x}^{(i)}, y^{(i)})$<br>$y \in \{0, 1\}$</div>
+                    </div>
+                    <div class="metric-card pink">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#128290;</div>
+                        <div class="metric-label" style="font-weight: 700; color: var(--text-main);">2. Combinaison</div>
+                        <div class="metric-label">$z = \boldsymbol{\theta}^T\mathbf{x}$</div>
+                    </div>
+                    <div class="metric-card success">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#128200;</div>
+                        <div class="metric-label" style="font-weight: 700; color: var(--text-main);">3. Sigmoïde</div>
+                        <div class="metric-label">$\hat{p} = \sigma(z)$<br>$\hat{p} \in [0, 1]$</div>
+                    </div>
+                    <div class="metric-card blue">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#127919;</div>
+                        <div class="metric-label" style="font-weight: 700; color: var(--text-main);">4. Décision</div>
+                        <div class="metric-label">$\hat{y} = \mathbb{1}[\hat{p} \geq 0.5]$</div>
+                    </div>
+                </div>
+
+                <div class="comparison-row">
+                    <div class="comparison-col" style="border-color: var(--accent-blue); flex: 1;">
+                        <div style="font-family: 'Outfit'; font-weight: 700; color: var(--accent-blue); margin-bottom: 0.4rem;">&#128202; Régression linéaire</div>
+                        <p style="font-size: 0.9rem;">$\hat{y} = \boldsymbol{\theta}^T\mathbf{x}$</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Sortie : $\mathbb{R}$ (valeur continue)</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Coût : MSE</p>
+                    </div>
+                    <div class="comparison-col vs">&rarr;</div>
+                    <div class="comparison-col" style="border-color: var(--primary); flex: 1;">
+                        <div style="font-family: 'Outfit'; font-weight: 700; color: var(--primary); margin-bottom: 0.4rem;">&#128200; Régression logistique</div>
+                        <p style="font-size: 0.9rem;">$\hat{p} = \sigma(\boldsymbol{\theta}^T\mathbf{x})$</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Sortie : $[0, 1]$ (probabilité)</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Coût : Log Loss</p>
+                    </div>
+                    <div class="comparison-col vs">&rarr;</div>
+                    <div class="comparison-col" style="border-color: var(--accent-cyan); flex: 1;">
+                        <div style="font-family: 'Outfit'; font-weight: 700; color: var(--accent-cyan); margin-bottom: 0.4rem;">&#127919; Softmax (à venir)</div>
+                        <p style="font-size: 0.9rem;">$\hat{p}_k = \text{softmax}(\boldsymbol{\Theta}\mathbf{x})_k$</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Sortie : K probabilités</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted);">Coût : Entropie croisée</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 10: ACTE C — FONCTION DE COUT ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge train">Acte C &mdash; Apprentissage</span>
+                    <h2 class="slide-title">La fonction de coût : Log Loss</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#129518; Le détective menteur</div>
+                            <div class="card-text">
+                                <p>Imagine un détective qui annonce sa confiance avant chaque enquête. S'il dit "90% sûr que c'est le coupable" et qu'il a <strong>raison</strong>, on le pénalise peu.</p>
+                                <p class="mt-1">Mais s'il dit "90% sur" et qu'il a <strong>tort</strong>, la pénalité est <strong>énorme</strong>. Plus il est confiant à tort, plus la punition est sévère.</p>
+                                <p class="mt-1" style="color: var(--accent-red); font-weight: 600;">C'est exactement ce que fait la Log Loss !</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-3">N3</span> Formule de la Log Loss</div>
+                            <div class="formula-box">
+                                $$J(\boldsymbol{\theta}) = -\frac{1}{m}\sum_{i=1}^{m}\left[y^{(i)}\log(\hat{p}^{(i)}) + (1-y^{(i)})\log(1-\hat{p}^{(i)})\right]$$
+                            </div>
+                            <div class="card-text mt-1">
+                                <p>avec :</p>
+                                <ul class="feature-list">
+                                    <li>$y^{(i)}$ : la classe réelle de l'observation $i$</li>
+                                    <li>$m$ : le nombre d'observations</li>
+                                    <li>$\hat{p}^{(i)}$ : la probabilité estimée pour l'observation $i$</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="pink-box mt-1">
+                    <div class="pink-box-title">&#128268; Meme astuce "interrupteur" que Bernoulli</div>
+                    <p>Si $y=1$ &rarr; coût = $-\log(\hat{p})$ (pénalise si $\hat{p}$ est petit) &nbsp;|&nbsp; Si $y=0$ &rarr; coût = $-\log(1-\hat{p})$ (pénalise si $\hat{p}$ est grand)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 11: LOG LOSS INTUITION ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge train">Acte C &mdash; Apprentissage</span>
+                    <h2 class="slide-title">Intuition visuelle de la Log Loss</h2>
+                </div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-title text-center" style="color: var(--accent-green);">&#9989; Quand $y = 1$</div>
+                        <div class="card-text text-center mb-1">Coût = $-\log(\hat{p})$</div>
+                        <svg viewBox="0 0 280 180" style="width: 100%;">
+                            <rect x="40" y="5" width="230" height="165" fill="white" stroke="#e2e8f0" rx="4"/>
+                            <line x1="40" y1="160" x2="270" y2="160" stroke="#cbd5e1" stroke-width="1"/>
+                            <line x1="40" y1="160" x2="40" y2="10" stroke="#cbd5e1" stroke-width="1"/>
+                            <text x="10" y="15" font-size="8" fill="#64748b">coût</text>
+                            <text x="245" y="175" font-size="8" fill="#64748b">$\hat{p}$</text>
+                            <text x="55" y="175" font-size="8" fill="#64748b">0</text>
+                            <text x="255" y="175" font-size="8" fill="#64748b">1</text>
+                            <!-- -log(p) curve: high at 0, low at 1 -->
+                            <path d="M 50 10 Q 70 50, 90 80 Q 120 120, 160 140 Q 200 152, 260 158" stroke="#10b981" stroke-width="2.5" fill="none"/>
+                            <circle cx="260" cy="158" r="4" fill="#10b981"/>
+                            <text x="215" y="148" font-size="9" fill="#10b981" font-weight="600">coût faible</text>
+                            <circle cx="55" cy="15" r="4" fill="#ef4444"/>
+                            <text x="65" y="25" font-size="9" fill="#ef4444" font-weight="600">coût élevé !</text>
+                        </svg>
+                        <p style="font-size: 0.82rem; color: var(--text-muted); text-align: center; margin-top: 0.3rem;">Si $\hat{p} \to 1$ : coût &rarr; 0 (bien !)<br>Si $\hat{p} \to 0$ : coût &rarr; $+\infty$ (pénalité !)</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-title text-center" style="color: var(--accent-blue);">&#10060; Quand $y = 0$</div>
+                        <div class="card-text text-center mb-1">Coût = $-\log(1-\hat{p})$</div>
+                        <svg viewBox="0 0 280 180" style="width: 100%;">
+                            <rect x="40" y="5" width="230" height="165" fill="white" stroke="#e2e8f0" rx="4"/>
+                            <line x1="40" y1="160" x2="270" y2="160" stroke="#cbd5e1" stroke-width="1"/>
+                            <line x1="40" y1="160" x2="40" y2="10" stroke="#cbd5e1" stroke-width="1"/>
+                            <text x="10" y="15" font-size="8" fill="#64748b">coût</text>
+                            <text x="245" y="175" font-size="8" fill="#64748b">$\hat{p}$</text>
+                            <text x="55" y="175" font-size="8" fill="#64748b">0</text>
+                            <text x="255" y="175" font-size="8" fill="#64748b">1</text>
+                            <!-- -log(1-p) curve: low at 0, high at 1 -->
+                            <path d="M 50 158 Q 100 152, 150 140 Q 190 120, 220 80 Q 240 50, 260 10" stroke="#3b82f6" stroke-width="2.5" fill="none"/>
+                            <circle cx="50" cy="158" r="4" fill="#10b981"/>
+                            <text x="60" y="148" font-size="9" fill="#10b981" font-weight="600">coût faible</text>
+                            <circle cx="258" cy="12" r="4" fill="#ef4444"/>
+                            <text x="195" y="25" font-size="9" fill="#ef4444" font-weight="600">coût élevé !</text>
+                        </svg>
+                        <p style="font-size: 0.82rem; color: var(--text-muted); text-align: center; margin-top: 0.3rem;">Si $\hat{p} \to 0$ : coût &rarr; 0 (bien !)<br>Si $\hat{p} \to 1$ : coût &rarr; $+\infty$ (pénalité !)</p>
+                    </div>
+                </div>
+                <div class="success-box mt-1">
+                    <div class="success-box-title">&#128161; Pourquoi pas le MSE ?</div>
+                    <p>Avec la sigmoïde, le MSE devient <strong>non-convexe</strong> (plein de minimums locaux). La Log Loss est <strong>convexe</strong> &rarr; un seul minimum global garanti par la descente de gradient.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 12: GRADIENT ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge train">Acte C &mdash; Apprentissage</span>
+                    <h2 class="slide-title">Entraînement par descente de gradient</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#9968;&#65039; La descente de montagne (bis)</div>
+                            <div class="card-text">
+                                <p>Comme pour la régression linéaire, on descend la "montagne" de la fonction de coût. À chaque pas, on ajuste les paramètres $\theta$ dans la direction qui <strong>réduit le plus l'erreur</strong>.</p>
+                            </div>
+                        </div>
+                        <div class="card mt-1">
+                            <div class="card-title"><span class="level-indicator level-3">N3</span> Dérivée partielle</div>
+                            <div class="formula-box">
+                                $$\frac{\partial}{\partial \theta_j}J(\boldsymbol{\theta}) = \frac{1}{m}\sum_{i=1}^{m}\left(\sigma(\boldsymbol{\theta}^T\mathbf{x}^{(i)}) - y^{(i)}\right)x_j^{(i)}$$
+                            </div>
+                            <div class="card-text mt-1" style="font-size: 0.85rem;">
+                                <p>$\underbrace{\sigma(\boldsymbol{\theta}^T\mathbf{x}^{(i)}) - y^{(i)}}_{\text{Erreur de prédiction}} \times \underbrace{x_j^{(i)}}_{\text{Valeur de la j-ieme variable}}$</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Algorithme de mise a jour</div>
+                            <div class="card-text">
+                                <p style="font-weight: 600; margin-bottom: 0.5rem;">Pour chaque parametre $\theta_j$ :</p>
+                                <div class="formula-box mb-1">
+                                    $$\theta_j := \theta_j - \alpha \cdot \frac{\partial}{\partial \theta_j}J(\boldsymbol{\theta})$$
+                                </div>
+                                <p>avec $\alpha$ le <strong>taux d'apprentissage</strong>.</p>
+                            </div>
+                        </div>
+                        <div class="warning-box mt-1">
+                            <div class="warning-box-title">&#9888;&#65039; Conditions de convergence</div>
+                            <ul class="feature-list">
+                                <li>Taux d'apprentissage $\alpha$ pas trop grand (sinon divergence)</li>
+                                <li>Nombre d'iterations suffisamment grand</li>
+                                <li>Log Loss convexe &rarr; minimum global garanti</li>
+                            </ul>
+                        </div>
+                        <div class="info-box mt-1">
+                            <div class="info-box-title">&#128736;&#65039; Variantes</div>
+                            <p>Gradient ordinaire (batch), stochastique (SGD), ou mini-lots (mini-batch GD).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 13: EXEMPLE IRIS — CODE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge train">Acte C &mdash; Apprentissage</span>
+                    <h2 class="slide-title">Exemple : Classification Iris avec sklearn</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127803; Le dataset Iris</div>
+                            <div class="card-text">
+                                <p>150 fleurs d'iris, 3 espèces : <span class="tag tag-green">setosa</span> <span class="tag tag-blue">versicolor</span> <span class="tag tag-purple">virginica</span></p>
+                                <p class="mt-1">Variables : longueur/largeur des sépales et pétales.</p>
+                                <p class="mt-1"><strong>Objectif :</strong> classifier <span class="tag tag-purple">Iris virginica</span> (classe 1) vs le reste (classe 0) en utilisant la largeur du petale (Petal width).</p>
+                            </div>
+                        </div>
+                        <div class="code-block mt-1">
+                            <pre><span class="kw">from</span> sklearn.linear_model <span class="kw">import</span> LogisticRegression
+
+<span class="cm"># Entraîner le modèle</span>
+log_reg = <span class="fn">LogisticRegression</span>()
+log_reg.<span class="fn">fit</span>(X, y)
+
+<span class="cm"># Parametres appris</span>
+<span class="kw">print</span>(log_reg.coef_)       <span class="cm"># 4.33</span>
+<span class="kw">print</span>(log_reg.intercept_)  <span class="cm"># -7.19</span></pre>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Modèle appris</div>
+                            <div class="card-text">
+                                <p>Avec les paramètres obtenus :</p>
+                                <div class="formula-box mt-1 mb-1">
+                                    $$\hat{p} = \frac{1}{1 + e^{-(-7.19 + 4.33x)}}$$
+                                </div>
+                                <p><strong>Frontière de décision :</strong> $\hat{p} = 0.5$ quand $x = \frac{7.19}{4.33} \approx 1.6$ cm</p>
+                            </div>
+                        </div>
+                        <div class="code-block mt-1">
+                            <pre><span class="cm"># Estimer les probabilités</span>
+X_new = np.<span class="fn">linspace</span>(<span class="num">0</span>, <span class="num">3</span>, <span class="num">1000</span>).<span class="fn">reshape</span>(-<span class="num">1</span>, <span class="num">1</span>)
+y_proba = log_reg.<span class="fn">predict_proba</span>(X_new)
+
+<span class="cm"># Prédictions directes</span>
+log_reg.<span class="fn">predict</span>([[<span class="num">1.7</span>], [<span class="num">1.5</span>], [<span class="num">2</span>], [<span class="num">3</span>]])
+<span class="cm"># array([1, 0, 1, 1])</span></pre>
+                        </div>
+                        <div class="success-box mt-1">
+                            <div class="success-box-title">&#128203; Interprétation</div>
+                            <p>Petal width = 1.7cm &rarr; <span class="tag tag-purple">Virginica</span> ($\hat{p}>0.5$)<br>
+                            Petal width = 1.5cm &rarr; <span class="tag tag-blue">Not Virginica</span> ($\hat{p}<0.5$)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 14: FRONTIÈRE DE DÉCISION ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge train">Acte C &mdash; Apprentissage</span>
+                    <h2 class="slide-title">Frontière de décision</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#128506;&#65039; La ligne de démarcation</div>
+                            <div class="card-text">
+                                <p>La frontière de décision est le <strong>point</strong> (en 1D) ou la <strong>ligne</strong> (en 2D) ou le modèle hésite entre les deux classes.</p>
+                                <p class="mt-1">C'est l'endroit ou $\hat{p} = 0.5$, soit $\boldsymbol{\theta}^T\mathbf{x} = 0$.</p>
+                            </div>
+                        </div>
+                        <div class="card mt-1">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> 1 variable : un point</div>
+                            <svg viewBox="0 0 350 120" style="width: 100%;">
+                                <rect x="10" y="10" width="330" height="95" fill="white" stroke="#e2e8f0" rx="6"/>
+                                <!-- Axe -->
+                                <line x1="30" y1="60" x2="320" y2="60" stroke="#cbd5e1" stroke-width="1.5"/>
+                                <!-- Frontière -->
+                                <line x1="175" y1="20" x2="175" y2="100" stroke="#ec4899" stroke-width="2" stroke-dasharray="5"/>
+                                <text x="155" y="17" font-size="9" fill="#ec4899" font-weight="700">1.6 cm</text>
+                                <!-- Points classe 0 -->
+                                <circle cx="50" cy="60" r="5" fill="#3b82f6"/><circle cx="70" cy="60" r="5" fill="#3b82f6"/>
+                                <circle cx="90" cy="60" r="5" fill="#3b82f6"/><circle cx="110" cy="60" r="5" fill="#3b82f6"/>
+                                <circle cx="130" cy="60" r="5" fill="#3b82f6"/><circle cx="150" cy="60" r="5" fill="#3b82f6"/>
+                                <!-- Points classe 1 -->
+                                <circle cx="200" cy="60" r="5" fill="#10b981"/><circle cx="220" cy="60" r="5" fill="#10b981"/>
+                                <circle cx="240" cy="60" r="5" fill="#10b981"/><circle cx="260" cy="60" r="5" fill="#10b981"/>
+                                <circle cx="280" cy="60" r="5" fill="#10b981"/><circle cx="300" cy="60" r="5" fill="#10b981"/>
+                                <!-- Mal classes -->
+                                <circle cx="160" cy="40" r="4" fill="#10b981" stroke="#ef4444" stroke-width="2"/>
+                                <circle cx="185" cy="40" r="4" fill="#3b82f6" stroke="#ef4444" stroke-width="2"/>
+                                <text x="130" y="96" font-size="8" fill="#ef4444">Échantillons mal classes</text>
+                                <!-- Labels -->
+                                <text x="55" y="85" font-size="10" fill="#3b82f6" font-weight="600">Not Virginica</text>
+                                <text x="220" y="85" font-size="10" fill="#10b981" font-weight="600">Virginica</text>
+                            </svg>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> 2 variables : une droite</div>
+                            <div class="card-text mb-1">
+                                <p>Avec Petal width <strong>et</strong> Petal length, la frontière devient une <strong>droite</strong> dans le plan 2D.</p>
+                            </div>
+                            <svg viewBox="0 0 320 200" style="width: 100%;">
+                                <rect x="10" y="5" width="300" height="185" fill="white" stroke="#e2e8f0" rx="6"/>
+                                <!-- Axes -->
+                                <line x1="40" y1="175" x2="300" y2="175" stroke="#cbd5e1" stroke-width="1"/>
+                                <line x1="40" y1="175" x2="40" y2="15" stroke="#cbd5e1" stroke-width="1"/>
+                                <text x="140" y="195" font-size="9" fill="#64748b">Petal length</text>
+                                <text x="5" y="100" font-size="9" fill="#64748b" transform="rotate(-90, 15, 100)">Petal width</text>
+                                <!-- Zone Not Virginica -->
+                                <polygon points="40,175 40,60 200,175" fill="rgba(59,130,246,0.06)"/>
+                                <!-- Zone Virginica -->
+                                <polygon points="40,60 200,175 300,175 300,15 40,15" fill="rgba(16,185,129,0.06)"/>
+                                <!-- Frontière (droite diagonale) -->
+                                <line x1="40" y1="55" x2="210" y2="175" stroke="#ec4899" stroke-width="2.5"/>
+                                <!-- Lignes iso-probabilité -->
+                                <line x1="55" y1="30" x2="235" y2="175" stroke="#ec4899" stroke-width="0.8" stroke-dasharray="3" opacity="0.4"/>
+                                <line x1="25" y1="80" x2="185" y2="175" stroke="#ec4899" stroke-width="0.8" stroke-dasharray="3" opacity="0.4"/>
+                                <!-- Points Not Virginica -->
+                                <rect x="55" y="150" width="6" height="6" fill="#3b82f6"/><rect x="70" y="145" width="6" height="6" fill="#3b82f6"/>
+                                <rect x="85" y="140" width="6" height="6" fill="#3b82f6"/><rect x="60" y="135" width="6" height="6" fill="#3b82f6"/>
+                                <rect x="95" y="130" width="6" height="6" fill="#3b82f6"/><rect x="80" y="155" width="6" height="6" fill="#3b82f6"/>
+                                <rect x="110" y="125" width="6" height="6" fill="#3b82f6"/><rect x="100" y="150" width="6" height="6" fill="#3b82f6"/>
+                                <rect x="120" y="135" width="6" height="6" fill="#3b82f6"/><rect x="130" y="145" width="6" height="6" fill="#3b82f6"/>
+                                <!-- Points Virginica -->
+                                <polygon points="200,45 203,51 197,51" fill="#10b981"/><polygon points="220,35 223,41 217,41" fill="#10b981"/>
+                                <polygon points="240,30 243,36 237,36" fill="#10b981"/><polygon points="215,55 218,61 212,61" fill="#10b981"/>
+                                <polygon points="250,40 253,46 247,46" fill="#10b981"/><polygon points="230,50 233,56 227,56" fill="#10b981"/>
+                                <polygon points="260,25 263,31 257,31" fill="#10b981"/><polygon points="235,65 238,71 232,71" fill="#10b981"/>
+                                <polygon points="270,45 273,51 267,51" fill="#10b981"/><polygon points="255,55 258,61 252,61" fill="#10b981"/>
+                                <!-- Labels -->
+                                <text x="55" y="120" font-size="9" fill="#3b82f6" font-weight="600">Not Virginica</text>
+                                <text x="210" y="75" font-size="9" fill="#10b981" font-weight="600">Virginica</text>
+                                <text x="110" y="50" font-size="8" fill="#ec4899">$P = 0.50$</text>
+                                <text x="130" y="30" font-size="7" fill="#ec4899" opacity="0.6">$P = 0.90$</text>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 15: ACTE D — SOFTMAX INTRO ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge softmax">Acte D &mdash; Régression Softmax</span>
+                    <h2 class="slide-title">Du binaire au multi-classes</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127891; L'examinateur multi-matières</div>
+                            <div class="card-text">
+                                <p>Jusqu'ici, notre modèle répondait par oui/non. Mais que faire quand il y a <strong>plus de 2 choix</strong> ?</p>
+                                <p class="mt-1">Imagine un examinateur qui doit attribuer un étudiant à l'une de 3 filières : Maths, Physique, Informatique.</p>
+                                <p class="mt-1">Il ne peut pas utiliser un seul oui/non. Il doit donner une <strong>probabilité pour chaque filière</strong>, et la somme doit faire 100%.</p>
+                            </div>
+                        </div>
+                        <div class="info-box mt-1">
+                            <div class="info-box-title">&#128161; Principe clé</div>
+                            <p>La régression <strong>softmax</strong> (ou logistique multinomiale) généralise la logistique binaire a $K$ classes, <strong>directement</strong>, sans combiner plusieurs classificateurs binaires.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Architecture Softmax</div>
+                            <div class="card-text">
+                                <p style="font-weight: 600; margin-bottom: 0.5rem;">Pour chaque classe $k$ :</p>
+                                <p><strong>1.</strong> Calculer un score : $s_k(\mathbf{x}) = (\boldsymbol{\theta}^{(k)})^T\mathbf{x}$</p>
+                                <p class="mt-1"><strong>2.</strong> Chaque classe possède son <strong>propre vecteur</strong> de paramètres $\boldsymbol{\theta}^{(k)}$.</p>
+                                <p class="mt-1"><strong>3.</strong> Tous ces vecteurs forment la <strong>matrice</strong> de paramètres $\Theta$.</p>
+                            </div>
+                        </div>
+
+                        <div class="dataflow-container mt-1">
+                            <div class="dataflow-box">$\mathbf{x}$</div>
+                            <div class="dataflow-arrow">&rarr;</div>
+                            <div class="dataflow-box" style="border-color: var(--accent-pink);">$s_k = (\boldsymbol{\theta}^{(k)})^T\mathbf{x}$</div>
+                            <div class="dataflow-arrow">&rarr;</div>
+                            <div class="dataflow-box highlight-box">softmax</div>
+                            <div class="dataflow-arrow">&rarr;</div>
+                            <div class="dataflow-box">$\hat{p}_1, \hat{p}_2, \ldots, \hat{p}_K$</div>
+                        </div>
+
+                        <div class="grid-3 mt-1">
+                            <div class="metric-card success" style="padding: 0.6rem;">
+                                <div class="metric-value" style="font-size: 1.2rem;">$s_1$</div>
+                                <div class="metric-label">setosa</div>
+                            </div>
+                            <div class="metric-card blue" style="padding: 0.6rem;">
+                                <div class="metric-value" style="font-size: 1.2rem;">$s_2$</div>
+                                <div class="metric-label">versicolor</div>
+                            </div>
+                            <div class="metric-card pink" style="padding: 0.6rem;">
+                                <div class="metric-value" style="font-size: 1.2rem;">$s_3$</div>
+                                <div class="metric-label">virginica</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 16: FONCTION SOFTMAX ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge softmax">Acte D &mdash; Régression Softmax</span>
+                    <h2 class="slide-title">La fonction Softmax</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127869; Le partage de gâteau</div>
+                            <div class="card-text">
+                                <p>Imagine que chaque classe à un "score de faim". La fonction softmax transforme ces scores en <strong>parts de gâteau proportionnelles</strong> : chaque part est entre 0% et 100%, et toutes les parts font exactement 100% au total.</p>
+                                <p class="mt-1">Plus le score est élevé, plus la part est grande.</p>
+                            </div>
+                        </div>
+                        <div class="formula-box mt-1">
+                            $$\hat{p}_k = \sigma(\mathbf{s}(\mathbf{x}))_k = \frac{\exp(s_k(\mathbf{x}))}{\sum_{j=1}^{K}\exp(s_j(\mathbf{x}))}$$
+                        </div>
+                        <div class="pink-box mt-1">
+                            <div class="pink-box-title">&#128203; Propriétés</div>
+                            <p>$\hat{p}_k \in ]0, 1[$ pour tout $k$ &nbsp;|&nbsp; $\sum_{k=1}^{K}\hat{p}_k = 1$</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Prédiction finale</div>
+                            <div class="card-text">
+                                <p>Le classificateur prédit la classe avec la <strong>plus forte probabilité</strong> :</p>
+                            </div>
+                            <div class="formula-box mt-1 mb-1">
+                                $$\hat{y} = \arg\max_k \; \sigma(\mathbf{s}(\mathbf{x}))_k = \arg\max_k \; s_k(\mathbf{x})$$
+                            </div>
+                            <div class="card-text">
+                                <p style="font-size: 0.88rem; color: var(--text-muted);">$\arg\max$ renvoie la valeur de $k$ qui maximise la probabilité estimée. Comme $\exp$ est monotone croissante, maximiser $\hat{p}_k$ revient a maximiser $s_k$.</p>
+                            </div>
+                        </div>
+                        <div class="warning-box mt-1">
+                            <div class="warning-box-title">&#9888;&#65039; Sigmoïde vs Softmax</div>
+                            <table style="font-size: 0.85rem;">
+                                <thead><tr><th></th><th>Sigmoïde</th><th>Softmax</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Classes</td><td>2 (binaire)</td><td>$K \geq 2$</td></tr>
+                                    <tr><td>Sortie</td><td>1 proba</td><td>$K$ probas</td></tr>
+                                    <tr><td>Somme</td><td>&mdash;</td><td>$= 1$</td></tr>
+                                    <tr><td>Params</td><td>1 vecteur $\theta$</td><td>Matrice $\Theta$</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 17: ENTROPIE CROISÉE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge softmax">Acte D &mdash; Régression Softmax</span>
+                    <h2 class="slide-title">Fonction de coût : L'entropie croisée</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-1">N1</span> &#127922; Le quiz multi-réponses</div>
+                            <div class="card-text">
+                                <p>Imagine un quiz ou chaque question a $K$ réponses possibles. L'entropie croisée mesure <strong>à quel point les probabilités estimées correspondent aux bonnes réponses</strong>.</p>
+                                <p class="mt-1">Si le modèle met une forte probabilité sur la bonne réponse &rarr; coût faible. S'il hésite ou se trompe &rarr; coût élevé.</p>
+                            </div>
+                        </div>
+                        <div class="formula-box mt-1">
+                            $$J(\Theta) = -\frac{1}{m}\sum_{i=1}^{m}\sum_{k=1}^{K} y_k^{(i)} \log\left(\hat{p}_k^{(i)}\right)$$
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-3">N3</span> Gradient & Entraînement</div>
+                            <div class="card-text">
+                                <p>Le vecteur gradient par rapport a $\boldsymbol{\theta}^{(k)}$ :</p>
+                                <div class="formula-box mt-1 mb-1">
+                                    $$\nabla_{\boldsymbol{\theta}^{(k)}} = \frac{1}{m}\sum_{i=1}^{m}\left(\hat{p}_k^{(i)} - y_k^{(i)}\right)\mathbf{x}^{(i)}$$
+                                </div>
+                                <p>Une fois le gradient de chaque classe déterminé, on utilise la <strong>descente de gradient</strong> pour déterminer la matrice $\Theta$.</p>
+                            </div>
+                        </div>
+                        <div class="success-box mt-1">
+                            <div class="success-box-title">&#128161; Log Loss = cas particulier</div>
+                            <p>Quand $K=2$, l'entropie croisée se réduit exactement à la <strong>Log Loss binaire</strong>. La régression logistique est donc un cas particulier de la régression softmax.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 18: EXEMPLE SOFTMAX ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge softmax">Acte D &mdash; Régression Softmax</span>
+                    <h2 class="slide-title">Exemple Softmax : Iris 3 classes</h2>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> &#127803; Configuration</div>
+                            <div class="card-text">
+                                <p>On utilise les <strong>3 espèces</strong> d'Iris avec 2 variables : Petal width et Petal length.</p>
+                                <div class="grid-3 mt-1" style="gap: 0.5rem;">
+                                    <div class="metric-card" style="padding: 0.5rem; border-color: var(--accent-orange);">
+                                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent-orange);">Setosa (0)</div>
+                                    </div>
+                                    <div class="metric-card" style="padding: 0.5rem; border-color: var(--accent-blue);">
+                                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent-blue);">Versicolor (1)</div>
+                                    </div>
+                                    <div class="metric-card" style="padding: 0.5rem; border-color: var(--accent-green);">
+                                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent-green);">Virginica (2)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="code-block mt-1">
+                            <pre><span class="kw">from</span> sklearn.linear_model <span class="kw">import</span> LogisticRegression
+
+X = iris[<span class="str">"data"</span>][:, (<span class="num">2</span>, <span class="num">3</span>)]  <span class="cm"># Petal L & W</span>
+y = iris[<span class="str">"target"</span>]
+
+softmax_reg = <span class="fn">LogisticRegression</span>(
+    multi_class=<span class="str">"multinomial"</span>,
+    solver=<span class="str">"lbfgs"</span>, C=<span class="num">10</span>,
+    random_state=<span class="num">42</span>
+)
+softmax_reg.<span class="fn">fit</span>(X, y)</pre>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <div class="card-title"><span class="level-indicator level-2">N2</span> Frontières de décision</div>
+                            <svg viewBox="0 0 340 220" style="width: 100%;">
+                                <rect x="10" y="5" width="320" height="205" fill="white" stroke="#e2e8f0" rx="6"/>
+                                <!-- Axes -->
+                                <line x1="45" y1="195" x2="320" y2="195" stroke="#cbd5e1" stroke-width="1"/>
+                                <line x1="45" y1="195" x2="45" y2="15" stroke="#cbd5e1" stroke-width="1"/>
+                                <text x="155" y="213" font-size="9" fill="#64748b">Petal length</text>
+                                <text x="8" y="110" font-size="9" fill="#64748b" transform="rotate(-90, 15, 110)">Petal width</text>
+                                <!-- 3 zones de couleurs -->
+                                <polygon points="45,195 45,130 130,195" fill="rgba(245,158,11,0.1)"/>
+                                <polygon points="45,130 130,195 250,195 200,80 100,40 45,60" fill="rgba(59,130,246,0.1)"/>
+                                <polygon points="100,40 200,80 250,195 320,195 320,15 45,15 45,60" fill="rgba(16,185,129,0.1)"/>
+                                <!-- Frontières -->
+                                <line x1="45" y1="130" x2="130" y2="195" stroke="#94a3b8" stroke-width="2"/>
+                                <line x1="100" y1="40" x2="250" y2="195" stroke="#94a3b8" stroke-width="2"/>
+                                <!-- Points Setosa -->
+                                <circle cx="60" cy="185" r="4" fill="#f59e0b"/><circle cx="75" cy="180" r="4" fill="#f59e0b"/>
+                                <circle cx="65" cy="175" r="4" fill="#f59e0b"/><circle cx="80" cy="185" r="4" fill="#f59e0b"/>
+                                <circle cx="55" cy="178" r="4" fill="#f59e0b"/><circle cx="90" cy="188" r="4" fill="#f59e0b"/>
+                                <!-- Points Versicolor -->
+                                <circle cx="140" cy="135" r="4" fill="#3b82f6"/><circle cx="155" cy="130" r="4" fill="#3b82f6"/>
+                                <circle cx="160" cy="145" r="4" fill="#3b82f6"/><circle cx="170" cy="140" r="4" fill="#3b82f6"/>
+                                <circle cx="145" cy="150" r="4" fill="#3b82f6"/><circle cx="175" cy="155" r="4" fill="#3b82f6"/>
+                                <circle cx="150" cy="160" r="4" fill="#3b82f6"/><circle cx="180" cy="150" r="4" fill="#3b82f6"/>
+                                <!-- Points Virginica -->
+                                <polygon points="230,55 233,61 227,61" fill="#10b981"/><polygon points="250,45 253,51 247,51" fill="#10b981"/>
+                                <polygon points="260,60 263,66 257,66" fill="#10b981"/><polygon points="270,40 273,46 267,46" fill="#10b981"/>
+                                <polygon points="240,70 243,76 237,76" fill="#10b981"/><polygon points="280,55 283,61 277,61" fill="#10b981"/>
+                                <polygon points="290,35 293,41 287,41" fill="#10b981"/><polygon points="255,75 258,81 252,81" fill="#10b981"/>
+                                <!-- Labels -->
+                                <text x="55" y="168" font-size="9" fill="#f59e0b" font-weight="700">Setosa</text>
+                                <text x="115" y="118" font-size="9" fill="#3b82f6" font-weight="700">Versicolor</text>
+                                <text x="240" y="30" font-size="9" fill="#10b981" font-weight="700">Virginica</text>
+                            </svg>
+                        </div>
+                        <div class="code-block mt-1">
+                            <pre>softmax_reg.<span class="fn">predict</span>([[<span class="num">5</span>,<span class="num">2</span>],[<span class="num">4</span>,<span class="num">1</span>],[<span class="num">7</span>,<span class="num">3</span>],[<span class="num">7</span>,<span class="num">0.5</span>]])
+<span class="cm"># array([2, 1, 2, 2])</span></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 19: SYNTHESE ===================== -->
+        <div class="slide">
+            <div class="content-single">
+                <div class="slide-header">
+                    <span class="section-badge synth">Synthese</span>
+                    <h2 class="slide-title">Récapitulatif & Formules clés</h2>
+                </div>
+                <div class="grid-2 mb-2">
+                    <div class="card" style="border-color: var(--accent-pink); border-width: 2px;">
+                        <div class="card-title" style="color: var(--accent-pink);">&#128200; Régression Logistique (binaire)</div>
+                        <table style="font-size: 0.85rem;">
+                            <tbody>
+                                <tr><td style="font-weight: 600;">Modèle</td><td>$\hat{p} = \sigma(\boldsymbol{\theta}^T\mathbf{x})$</td></tr>
+                                <tr><td style="font-weight: 600;">Sigmoïde</td><td>$\sigma(t) = \frac{1}{1+e^{-t}}$</td></tr>
+                                <tr><td style="font-weight: 600;">Décision</td><td>$\hat{y} = 1$ si $\hat{p} \geq 0.5$</td></tr>
+                                <tr><td style="font-weight: 600;">Coût</td><td>Log Loss (binary cross-entropy)</td></tr>
+                                <tr><td style="font-weight: 600;">Gradient</td><td>$\frac{1}{m}\sum(\hat{p}^{(i)} - y^{(i)})x_j^{(i)}$</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card" style="border-color: var(--accent-cyan); border-width: 2px;">
+                        <div class="card-title" style="color: var(--accent-cyan);">&#127919; Régression Softmax (multi-classes)</div>
+                        <table style="font-size: 0.85rem;">
+                            <tbody>
+                                <tr><td style="font-weight: 600;">Score</td><td>$s_k(\mathbf{x}) = (\boldsymbol{\theta}^{(k)})^T\mathbf{x}$</td></tr>
+                                <tr><td style="font-weight: 600;">Softmax</td><td>$\hat{p}_k = \frac{e^{s_k}}{\sum_j e^{s_j}}$</td></tr>
+                                <tr><td style="font-weight: 600;">Décision</td><td>$\hat{y} = \arg\max_k \hat{p}_k$</td></tr>
+                                <tr><td style="font-weight: 600;">Coût</td><td>Entropie croisée</td></tr>
+                                <tr><td style="font-weight: 600;">Gradient</td><td>$\frac{1}{m}\sum(\hat{p}_k^{(i)} - y_k^{(i)})\mathbf{x}^{(i)}$</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dataflow-container">
+                    <div class="dataflow-box" style="font-size: 0.8rem;">Régression<br>linéaire</div>
+                    <div class="dataflow-arrow">&rarr;</div>
+                    <div class="dataflow-box" style="border-color: var(--accent-pink); font-size: 0.8rem;">+ Sigmoïde<br>= Logistique</div>
+                    <div class="dataflow-arrow">&rarr;</div>
+                    <div class="dataflow-box highlight-box" style="font-size: 0.8rem;">+ Multi-$\theta$<br>= Softmax</div>
+                </div>
+
+                <div class="success-box mt-1">
+                    <div class="success-box-title">&#127891; Ce qu'il faut retenir</div>
+                    <p><strong>1.</strong> La logistique ajoute une sigmoïde à la régression linéaire pour obtenir des probabilités.
+                    <strong>2.</strong> La Log Loss est convexe &rarr; la descente de gradient garantit le minimum global.
+                    <strong>3.</strong> Softmax généralise au cas multi-classes avec l'entropie croisée. Logistique binaire = cas particulier de Softmax ($K=2$).</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== SLIDE 20: FIN ===================== -->
+        <div class="slide">
+            <div class="content-full text-center">
+                <h1 class="hero-title" style="font-size: 2.5rem;">
+                    Merci pour votre attention !
+                </h1>
+                <p class="hero-subtitle" style="margin: 1.5rem auto;">
+                    De la <strong>droite</strong> à la <strong>courbe en S</strong>,<br>
+                    de la <strong>sigmoïde</strong> au <strong>softmax</strong>,<br>
+                    tout est une question de <span class="accent" style="font-weight: 700;">probabilité</span>.
+                </p>
+
+                <div class="grid-3 mt-2" style="max-width: 700px; margin-left: auto; margin-right: auto;">
+                    <div class="metric-card pink">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#128200;</div>
+                        <div class="metric-label" style="font-weight: 700;">$\sigma(t) = \frac{1}{1+e^{-t}}$</div>
+                    </div>
+                    <div class="metric-card warning">
+                        <div class="metric-value" style="font-size: 1.5rem;">&#128290;</div>
+                        <div class="metric-label" style="font-weight: 700;">Log Loss</div>
+                    </div>
+                    <div class="metric-card" style="border-color: var(--accent-cyan);">
+                        <div class="metric-value" style="font-size: 1.5rem; color: var(--accent-cyan);">&#127919;</div>
+                        <div class="metric-label" style="font-weight: 700;">$\hat{p}_k = \frac{e^{s_k}}{\sum e^{s_j}}$</div>
+                    </div>
+                </div>
+
+                <p style="margin-top: 2rem; font-size: 1.2rem; color: var(--text-muted);">
+                    <strong style="color: var(--primary);">SupCom 2026</strong> &mdash; Neila Mezghani
+                </p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Navigation -->
+    <nav>
+        <button class="nav-btn" onclick="prevSlide()" title="Précédent">&#8592;</button>
+        <div class="nav-separator"></div>
+        <span class="slide-counter"><span id="current-slide">1</span> / <span id="total-slides">21</span></span>
+        <div class="nav-separator"></div>
+        <button class="nav-btn" onclick="nextSlide()" title="Suivant">&#8594;</button>
+        <div class="nav-separator"></div>
+        <button class="nav-btn pdf-btn" onclick="exportPDF()" title="Télécharger PDF" style="font-size: 0.85rem; width: auto; padding: 0 0.8rem; border-radius: 20px; background: rgba(124,58,237,0.08); gap: 0.3rem;">
+            &#128196; PDF
+        </button>
+    </nav>
+
+    <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        let currentSlide = 0;
+
+        document.getElementById('total-slides').textContent = totalSlides;
+
+        function autoFitSlide(slideEl) {
+            const content = slideEl.querySelector('.content-single, .content-full');
+            if (!content) return;
+            content.style.transform = '';
+            content.style.transformOrigin = 'center center';
+            requestAnimationFrame(() => {
+                const headerH = 50;
+                const navH = 80;
+                const padV = 60;
+                const padH = 120;
+                const availH = window.innerHeight - headerH - navH - padV;
+                const availW = window.innerWidth - padH;
+                const contentH = content.scrollHeight;
+                const contentW = content.scrollWidth;
+                const scaleH = availH / contentH;
+                const scaleW = availW / contentW;
+                let scale = Math.min(scaleH, scaleW);
+                scale = Math.max(0.55, Math.min(1.25, scale));
+                if (Math.abs(scale - 1) > 0.03) {
+                    content.style.transform = `scale(${scale.toFixed(3)})`;
+                }
+            });
+        }
+
+        function autoFitAll() { slides.forEach(s => autoFitSlide(s)); }
+
+        function updateSlide() {
+            slides.forEach((slide, index) => {
+                slide.classList.remove('active', 'prev');
+                if (index === currentSlide) slide.classList.add('active');
+                else if (index < currentSlide) slide.classList.add('prev');
+            });
+            document.getElementById('current-slide').textContent = currentSlide + 1;
+            document.getElementById('progress-fill').style.width = ((currentSlide + 1) / totalSlides * 100) + '%';
+            setTimeout(() => autoFitSlide(slides[currentSlide]), 100);
+        }
+
+        function nextSlide() { if (currentSlide < totalSlides - 1) { currentSlide++; updateSlide(); } }
+        function prevSlide() { if (currentSlide > 0) { currentSlide--; updateSlide(); } }
+        function goToSlide(index) { if (index >= 0 && index < totalSlides) { currentSlide = index; updateSlide(); } }
+
+        window.addEventListener('resize', () => autoFitSlide(slides[currentSlide]));
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+            else if (e.key === 'Home') { e.preventDefault(); goToSlide(0); }
+            else if (e.key === 'End') { e.preventDefault(); goToSlide(totalSlides - 1); }
+        });
+
+        let touchStartX = 0;
+        document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+        document.addEventListener('touchend', (e) => {
+            const diff = touchStartX - e.changedTouches[0].clientX;
+            if (Math.abs(diff) > 50) { diff > 0 ? nextSlide() : prevSlide(); }
+        });
+
+        function exportPDF() {
+            document.title = 'Régression Logistique & Softmax — SupCom 2026';
+            autoFitAll();
+            setTimeout(() => window.print(), 200);
+        }
+
+        updateSlide();
+        window.addEventListener('load', () => {
+            autoFitAll();
+            setTimeout(() => autoFitSlide(slides[currentSlide]), 300);
+        });
+    </script>
+</body>
+</html>
